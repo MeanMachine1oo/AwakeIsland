@@ -89,7 +89,7 @@ class PrefsStore(context: Context) {
             val minutes = (seconds % 3600L) / 60L
             val secs = seconds % 60L
             return if (hours > 0L) {
-                String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
+                String.format(Locale.US, "%02d:%02d", hours, minutes)
             } else {
                 String.format(Locale.US, "%02d:%02d", minutes, secs)
             }

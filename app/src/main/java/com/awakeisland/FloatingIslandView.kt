@@ -3,6 +3,9 @@ package com.awakeisland
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -47,12 +50,29 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
     }
 
     fun updateTime(appSeconds: Long?, totalSeconds: Long, isHome: Boolean) {
-        val totalStr = PrefsStore.formatDuration(totalSeconds)
-        labelView.text = if (isHome || appSeconds == null) {
-            totalStr
-        } else {
-            "${PrefsStore.formatDuration(appSeconds)} · $totalStr"
+        val builder = SpannableStringBuilder()
+        if (!isHome && appSeconds != null) {
+            appendColoredTime(builder, appSeconds)
+            appendColoredText(builder, " · ", Color.WHITE)
         }
+        appendColoredTime(builder, totalSeconds)
+        labelView.text = builder
+    }
+
+    private fun appendColoredTime(builder: SpannableStringBuilder, seconds: Long) {
+        val color = if (seconds >= ONE_HOUR_SECONDS) OVER_HOUR_RED else Color.WHITE
+        appendColoredText(builder, PrefsStore.formatDuration(seconds), color)
+    }
+
+    private fun appendColoredText(builder: SpannableStringBuilder, text: String, color: Int) {
+        val start = builder.length
+        builder.append(text)
+        builder.setSpan(
+            ForegroundColorSpan(color),
+            start,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
     }
 
     fun pulse() {
@@ -88,5 +108,7 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
 
     companion object {
         private const val RESTING_ALPHA = 0.30f
+        private const val ONE_HOUR_SECONDS = 3600L
+        private const val OVER_HOUR_RED = 0xFFFF453A.toInt()
     }
 }
