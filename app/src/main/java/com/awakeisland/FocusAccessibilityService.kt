@@ -122,6 +122,11 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        stopTickerAndPersist()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         stopTickerAndPersist()
@@ -178,9 +183,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
         refreshIslandDisplay()
 
+        if (stats.totalSeconds % 5L == 0L) {
+            prefsStore.saveDailyStats(stats)
+        }
         if (stats.totalSeconds % 60L == 0L) {
             islandView?.pulse()
-            prefsStore.saveDailyStats(stats)
         }
     }
 
