@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AwakeIsland</string>
+    <string name="accessibility_service_description">Tracks screen-awake time in a minimal camera-anchored pill and provides a tap-to-pause overlay to break doomscrolling loops.</string>
+</resources>
