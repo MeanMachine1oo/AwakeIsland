@@ -26,6 +26,10 @@ class PrefsStore(context: Context) {
         get() = prefs.getBoolean(KEY_LOCK_SCREEN_ON_CLOSE, true)
         set(value) = prefs.edit().putBoolean(KEY_LOCK_SCREEN_ON_CLOSE, value).apply()
 
+    var showInApps: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_IN_APPS, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_IN_APPS, value).apply()
+
     var otaRepo: String
         get() = prefs.getString(KEY_OTA_REPO, DEFAULT_OTA_REPO) ?: DEFAULT_OTA_REPO
         set(value) = prefs.edit().putString(KEY_OTA_REPO, value.trim()).apply()
@@ -78,6 +82,7 @@ class PrefsStore(context: Context) {
         const val KEY_OFFSET_X = "offset_x"
         const val KEY_OFFSET_Y = "offset_y"
         const val KEY_LOCK_SCREEN_ON_CLOSE = "lock_screen_on_close"
+        const val KEY_SHOW_IN_APPS = "show_in_apps"
         private const val KEY_OTA_REPO = "ota_repo"
         private const val DEFAULT_OTA_REPO = "MeanMachine1oo/AwakeIsland"
         private const val KEY_STATS_DATE = "stats_date"

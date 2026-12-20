@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvOffsetXValue: TextView
     private lateinit var seekOffsetY: SeekBar
     private lateinit var tvOffsetYValue: TextView
+    private lateinit var switchShowInApps: SwitchCompat
     private lateinit var switchLockOnClose: SwitchCompat
     private lateinit var tvCloseBehaviorSubtitle: TextView
     private lateinit var tvHeaderVersion: TextView
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         tvOffsetXValue = findViewById(R.id.tvOffsetXValue)
         seekOffsetY = findViewById(R.id.seekOffsetY)
         tvOffsetYValue = findViewById(R.id.tvOffsetYValue)
+        switchShowInApps = findViewById(R.id.switchShowInApps)
         switchLockOnClose = findViewById(R.id.switchLockOnClose)
         tvCloseBehaviorSubtitle = findViewById(R.id.tvCloseBehaviorSubtitle)
         tvHeaderVersion = findViewById(R.id.tvHeaderVersion)
@@ -126,6 +128,10 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
+
+        switchShowInApps.setOnCheckedChangeListener { _, isChecked ->
+            prefsStore.showInApps = isChecked
+        }
 
         switchLockOnClose.setOnCheckedChangeListener { _, isChecked ->
             prefsStore.lockScreenOnClose = isChecked
@@ -229,6 +235,8 @@ class MainActivity : AppCompatActivity() {
         tvOffsetXValue.text = "$x px"
         seekOffsetY.progress = y + OFFSET_CENTER
         tvOffsetYValue.text = "$y px"
+
+        switchShowInApps.isChecked = prefsStore.showInApps
 
         val lockOnClose = prefsStore.lockScreenOnClose
         switchLockOnClose.isChecked = lockOnClose

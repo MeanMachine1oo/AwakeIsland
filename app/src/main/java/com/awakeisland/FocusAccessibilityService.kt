@@ -50,6 +50,8 @@ class FocusAccessibilityService : AccessibilityService() {
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefsStore.KEY_OFFSET_X || key == PrefsStore.KEY_OFFSET_Y) {
             updateIslandPosition()
+        } else if (key == PrefsStore.KEY_SHOW_IN_APPS) {
+            applyIslandVisibility()
         }
     }
 
@@ -269,7 +271,8 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun applyIslandVisibility(
         orientation: Int = resources.configuration.orientation
     ) {
-        val shouldShow = isHome && orientation != Configuration.ORIENTATION_LANDSCAPE
+        val shouldShow = (isHome || prefsStore.showInApps) &&
+            orientation != Configuration.ORIENTATION_LANDSCAPE
         islandView?.visibility = if (shouldShow) View.VISIBLE else View.GONE
     }
 
