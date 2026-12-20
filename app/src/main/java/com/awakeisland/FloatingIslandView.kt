@@ -49,11 +49,8 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
 
     fun updateTime(appSeconds: Long?, totalSeconds: Long, isHome: Boolean) {
         val builder = SpannableStringBuilder()
-        if (!isHome && appSeconds != null) {
-            appendColoredTime(builder, appSeconds)
-            appendColoredText(builder, " · ", Color.BLACK)
-        }
-        appendColoredTime(builder, totalSeconds)
+        val displaySeconds = if (!isHome && appSeconds != null) appSeconds else totalSeconds
+        appendColoredTime(builder, displaySeconds)
         labelView.text = builder
     }
 
