@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvOffsetYValue: TextView
     private lateinit var switchLockOnClose: SwitchCompat
     private lateinit var tvCloseBehaviorSubtitle: TextView
+    private lateinit var tvHeaderVersion: TextView
     private lateinit var tvCurrentVersion: TextView
     private lateinit var etOtaRepo: EditText
     private lateinit var tvUpdateStatus: TextView
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         tvOffsetYValue = findViewById(R.id.tvOffsetYValue)
         switchLockOnClose = findViewById(R.id.switchLockOnClose)
         tvCloseBehaviorSubtitle = findViewById(R.id.tvCloseBehaviorSubtitle)
+        tvHeaderVersion = findViewById(R.id.tvHeaderVersion)
         tvCurrentVersion = findViewById(R.id.tvCurrentVersion)
         etOtaRepo = findViewById(R.id.etOtaRepo)
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
@@ -224,7 +226,9 @@ class MainActivity : AppCompatActivity() {
         switchLockOnClose.isChecked = lockOnClose
         updateCloseBehaviorSubtitle(lockOnClose)
 
-        tvCurrentVersion.text = "v${currentVersionName()}"
+        val versionStr = "v${currentVersionName()}"
+        tvHeaderVersion.text = versionStr
+        tvCurrentVersion.text = versionStr
         etOtaRepo.setText(prefsStore.otaRepo)
     }
 
