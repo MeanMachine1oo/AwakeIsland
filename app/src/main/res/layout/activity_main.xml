@@ -101,6 +101,20 @@
                 android:text="Open Accessibility Settings"
                 android:textColor="#000000"
                 android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/btnPauseAccessibility"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_button_secondary"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingVertical="11dp"
+                android:text="Pause Service (for Payment Apps)"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Card 2: Battery Optimization -->

@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var tvAccessibilityStatus: TextView
     private lateinit var btnEnableAccessibility: TextView
+    private lateinit var btnPauseAccessibility: TextView
     private lateinit var tvBatteryStatus: TextView
     private lateinit var btnIgnoreBattery: TextView
     private lateinit var seekOffsetX: SeekBar
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
 
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
         btnEnableAccessibility = findViewById(R.id.btnEnableAccessibility)
+        btnPauseAccessibility = findViewById(R.id.btnPauseAccessibility)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
         btnIgnoreBattery = findViewById(R.id.btnIgnoreBattery)
         seekOffsetX = findViewById(R.id.seekOffsetX)
@@ -84,6 +86,12 @@ class MainActivity : AppCompatActivity() {
     private fun setupListeners() {
         btnEnableAccessibility.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
+        btnPauseAccessibility.setOnClickListener {
+            if (FocusAccessibilityService.requestPauseForPayments()) {
+                btnPauseAccessibility.postDelayed({ refreshStatuses() }, 250L)
+            }
         }
 
         btnIgnoreBattery.setOnClickListener {
@@ -245,9 +253,11 @@ class MainActivity : AppCompatActivity() {
         if (accessibilityEnabled) {
             tvAccessibilityStatus.text = "ACTIVE"
             tvAccessibilityStatus.setTextColor(Color.parseColor("#6EE7B7"))
+            btnPauseAccessibility.visibility = android.view.View.VISIBLE
         } else {
             tvAccessibilityStatus.text = "DISABLED"
             tvAccessibilityStatus.setTextColor(Color.parseColor("#FF6B6B"))
+            btnPauseAccessibility.visibility = android.view.View.GONE
         }
 
         val pm = getSystemService(PowerManager::class.java)

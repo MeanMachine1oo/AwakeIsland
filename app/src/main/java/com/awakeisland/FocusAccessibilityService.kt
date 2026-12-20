@@ -73,6 +73,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        activeInstance = this
         prefsStore = PrefsStore(this)
         windowManager = getSystemService(WindowManager::class.java)
         powerManager = getSystemService(PowerManager::class.java)
@@ -85,7 +86,7 @@ class FocusAccessibilityService : AccessibilityService() {
         prefsStore.prefs.registerOnSharedPreferenceChangeListener(prefListener)
         registerScreenReceiver()
         attachFloatingIsland()
-        applyOrientationVisibility(resources.configuration.orientation)
+        applyIslandVisibility()
 
         if (powerManager.isInteractive && !keyguardManager.isKeyguardLocked) {
             startTickerIfAwake()
@@ -105,7 +106,7 @@ class FocusAccessibilityService : AccessibilityService() {
             currentAppPackage = pkg
             isHome = nowHome
             refreshIslandDisplay()
-            islandView?.pulse()
+            applyIslandVisibility()
         }
     }
 
@@ -115,13 +116,14 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyOrientationVisibility(newConfig.orientation)
+        applyIslandVisibility(newConfig.orientation)
         if (newConfig.orientation != Configuration.ORIENTATION_LANDSCAPE) {
             updateIslandPosition()
         }
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         stopTickerAndPersist()
         runCatching { prefsStore.prefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
         runCatching { unregisterReceiver(screenReceiver) }
@@ -257,12 +259,11 @@ class FocusAccessibilityService : AccessibilityService() {
         return Pair(baseX + prefsStore.offsetX, baseY + prefsStore.offsetY)
     }
 
-    private fun applyOrientationVisibility(orientation: Int) {
-        islandView?.visibility = if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            View.GONE
-        } else {
-            View.VISIBLE
-        }
+    private fun applyIslandVisibility(
+        orientation: Int = resources.configuration.orientation
+    ) {
+        val shouldShow = isHome && orientation != Configuration.ORIENTATION_LANDSCAPE
+        islandView?.visibility = if (shouldShow) View.VISIBLE else View.GONE
     }
 
     private fun showBreathingOverlay() {
@@ -345,5 +346,14 @@ class FocusAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+
+        @Volatile
+        private var activeInstance: FocusAccessibilityService? = null
+
+        fun requestPauseForPayments(): Boolean {
+            val service = activeInstance ?: return false
+            service.disableSelf()
+            return true
+        }
     }
 }

@@ -13,17 +13,15 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 /**
- * Pure-black, 50dp-radius floating pill anchored next to the front camera cutout.
- * Rests at 0.30 alpha and pulses to 1.0 alpha on minute ticks or app switches.
+ * Opaque white, 50dp-radius floating pill anchored next to the front camera cutout.
  */
 class FloatingIslandView(context: Context) : FrameLayout(context) {
 
     private val labelView: TextView
-    private var fadeOutRunnable: Runnable? = null
 
     init {
         setBackgroundResource(R.drawable.bg_floating_pill)
-        alpha = RESTING_ALPHA
+        alpha = 1.0f
         isClickable = true
         isFocusable = false
 
@@ -33,7 +31,7 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
         setPadding(padH, padV, padH, padV)
 
         labelView = TextView(context).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(Color.BLACK)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.MONOSPACE
             fontFeatureSettings = "tnum"
@@ -53,14 +51,14 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
         val builder = SpannableStringBuilder()
         if (!isHome && appSeconds != null) {
             appendColoredTime(builder, appSeconds)
-            appendColoredText(builder, " · ", Color.WHITE)
+            appendColoredText(builder, " · ", Color.BLACK)
         }
         appendColoredTime(builder, totalSeconds)
         labelView.text = builder
     }
 
     private fun appendColoredTime(builder: SpannableStringBuilder, seconds: Long) {
-        val color = if (seconds >= ONE_HOUR_SECONDS) OVER_HOUR_RED else Color.WHITE
+        val color = if (seconds >= ONE_HOUR_SECONDS) OVER_HOUR_RED else Color.BLACK
         appendColoredText(builder, PrefsStore.formatDuration(seconds), color)
     }
 
@@ -76,39 +74,15 @@ class FloatingIslandView(context: Context) : FrameLayout(context) {
     }
 
     fun pulse() {
-        animate().cancel()
-        fadeOutRunnable?.let { removeCallbacks(it) }
-
-        animate()
-            .alpha(1.0f)
-            .setDuration(250L)
-            .withEndAction {
-                val holdAndFade = Runnable {
-                    animate()
-                        .alpha(RESTING_ALPHA)
-                        .setDuration(600L)
-                        .start()
-                }
-                fadeOutRunnable = holdAndFade
-                postDelayed(holdAndFade, 2000L)
-            }
-            .start()
+        alpha = 1.0f
     }
 
     fun triggerTapHaptic() {
         performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
-    override fun onDetachedFromWindow() {
-        animate().cancel()
-        fadeOutRunnable?.let { removeCallbacks(it) }
-        fadeOutRunnable = null
-        super.onDetachedFromWindow()
-    }
-
     companion object {
-        private const val RESTING_ALPHA = 0.30f
         private const val ONE_HOUR_SECONDS = 3600L
-        private const val OVER_HOUR_RED = 0xFFFF453A.toInt()
+        private const val OVER_HOUR_RED = 0xFFD32F2F.toInt()
     }
 }
