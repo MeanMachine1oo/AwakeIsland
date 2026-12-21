@@ -1,19 +1,20 @@
 package com.awakeisland
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
+import android.app.AppOpsManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.TextUtils
 import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,9 +25,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefsStore: PrefsStore
 
-    private lateinit var tvAccessibilityStatus: TextView
-    private lateinit var btnEnableAccessibility: TextView
-    private lateinit var btnPauseAccessibility: TextView
+    private lateinit var tvOverlayStatus: TextView
+    private lateinit var btnGrantOverlay: TextView
+    private lateinit var tvUsageStatus: TextView
+    private lateinit var btnGrantUsage: TextView
+    private lateinit var tvServiceStatus: TextView
+    private lateinit var btnToggleService: TextView
     private lateinit var tvBatteryStatus: TextView
     private lateinit var btnIgnoreBattery: TextView
     private lateinit var seekOffsetX: SeekBar
@@ -34,8 +38,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekOffsetY: SeekBar
     private lateinit var tvOffsetYValue: TextView
     private lateinit var switchShowInApps: SwitchCompat
-    private lateinit var switchLockOnClose: SwitchCompat
-    private lateinit var tvCloseBehaviorSubtitle: TextView
     private lateinit var tvHeaderVersion: TextView
     private lateinit var tvCurrentVersion: TextView
     private lateinit var etOtaRepo: EditText
@@ -52,9 +54,12 @@ class MainActivity : AppCompatActivity() {
 
         prefsStore = PrefsStore(this)
 
-        tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
-        btnEnableAccessibility = findViewById(R.id.btnEnableAccessibility)
-        btnPauseAccessibility = findViewById(R.id.btnPauseAccessibility)
+        tvOverlayStatus = findViewById(R.id.tvOverlayStatus)
+        btnGrantOverlay = findViewById(R.id.btnGrantOverlay)
+        tvUsageStatus = findViewById(R.id.tvUsageStatus)
+        btnGrantUsage = findViewById(R.id.btnGrantUsage)
+        tvServiceStatus = findViewById(R.id.tvServiceStatus)
+        btnToggleService = findViewById(R.id.btnToggleService)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
         btnIgnoreBattery = findViewById(R.id.btnIgnoreBattery)
         seekOffsetX = findViewById(R.id.seekOffsetX)
@@ -62,8 +67,6 @@ class MainActivity : AppCompatActivity() {
         seekOffsetY = findViewById(R.id.seekOffsetY)
         tvOffsetYValue = findViewById(R.id.tvOffsetYValue)
         switchShowInApps = findViewById(R.id.switchShowInApps)
-        switchLockOnClose = findViewById(R.id.switchLockOnClose)
-        tvCloseBehaviorSubtitle = findViewById(R.id.tvCloseBehaviorSubtitle)
         tvHeaderVersion = findViewById(R.id.tvHeaderVersion)
         tvCurrentVersion = findViewById(R.id.tvCurrentVersion)
         etOtaRepo = findViewById(R.id.etOtaRepo)
@@ -74,25 +77,43 @@ class MainActivity : AppCompatActivity() {
         loadInitialValues()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (Settings.canDrawOverlays(this) && hasUsageStatsPermission() && !AwakeOverlayService.isRunning) {
+            ContextCompat.startForegroundService(this, Intent(this, AwakeOverlayService::class.java))
+        }
+        refreshStatuses()
+    }
+
     override fun onDestroy() {
         uiScope.cancel()
         super.onDestroy()
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshStatuses()
-    }
-
     @SuppressLint("BatteryLife")
     private fun setupListeners() {
-        btnEnableAccessibility.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        btnGrantOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
         }
 
-        btnPauseAccessibility.setOnClickListener {
-            if (FocusAccessibilityService.requestPauseForPayments()) {
-                btnPauseAccessibility.postDelayed({ refreshStatuses() }, 250L)
+        btnGrantUsage.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+
+        btnToggleService.setOnClickListener {
+            if (AwakeOverlayService.isRunning) {
+                stopService(Intent(this, AwakeOverlayService::class.java))
+                btnToggleService.postDelayed({ refreshStatuses() }, 200L)
+            } else if (Settings.canDrawOverlays(this) && hasUsageStatsPermission()) {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, AwakeOverlayService::class.java)
+                )
+                btnToggleService.postDelayed({ refreshStatuses() }, 200L)
             }
         }
 
@@ -133,11 +154,6 @@ class MainActivity : AppCompatActivity() {
             prefsStore.showInApps = isChecked
         }
 
-        switchLockOnClose.setOnCheckedChangeListener { _, isChecked ->
-            prefsStore.lockScreenOnClose = isChecked
-            updateCloseBehaviorSubtitle(isChecked)
-        }
-
         btnCheckUpdate.setOnClickListener {
             if (isUpdating) return@setOnClickListener
             val release = pendingRelease
@@ -149,17 +165,84 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadInitialValues() {
+        val x = prefsStore.offsetX.coerceIn(-OFFSET_CENTER, OFFSET_CENTER)
+        val y = prefsStore.offsetY.coerceIn(-OFFSET_CENTER, OFFSET_CENTER)
+        seekOffsetX.progress = x + OFFSET_CENTER
+        tvOffsetXValue.text = "$x px"
+        seekOffsetY.progress = y + OFFSET_CENTER
+        tvOffsetYValue.text = "$y px"
+
+        switchShowInApps.isChecked = prefsStore.showInApps
+
+        val versionStr = "v${currentVersionName()}"
+        tvHeaderVersion.text = versionStr
+        tvCurrentVersion.text = versionStr
+        etOtaRepo.setText(prefsStore.otaRepo)
+    }
+
+    private fun refreshStatuses() {
+        val overlayGranted = Settings.canDrawOverlays(this)
+        if (overlayGranted) {
+            tvOverlayStatus.text = "ACTIVE"
+            tvOverlayStatus.setTextColor(Color.parseColor("#6EE7B7"))
+        } else {
+            tvOverlayStatus.text = "MISSING"
+            tvOverlayStatus.setTextColor(Color.parseColor("#FF6B6B"))
+        }
+
+        val usageGranted = hasUsageStatsPermission()
+        if (usageGranted) {
+            tvUsageStatus.text = "ACTIVE"
+            tvUsageStatus.setTextColor(Color.parseColor("#6EE7B7"))
+        } else {
+            tvUsageStatus.text = "MISSING"
+            tvUsageStatus.setTextColor(Color.parseColor("#FF6B6B"))
+        }
+
+        val running = AwakeOverlayService.isRunning
+        if (running) {
+            tvServiceStatus.text = "RUNNING"
+            tvServiceStatus.setTextColor(Color.parseColor("#6EE7B7"))
+            btnToggleService.text = "Stop Floating Timer"
+        } else {
+            tvServiceStatus.text = "STOPPED"
+            tvServiceStatus.setTextColor(Color.parseColor("#FFD166"))
+            btnToggleService.text = "Start Floating Timer"
+        }
+
+        val pm = getSystemService(PowerManager::class.java)
+        val ignoringBattery = pm.isIgnoringBatteryOptimizations(packageName)
+        if (ignoringBattery) {
+            tvBatteryStatus.text = "UNRESTRICTED"
+            tvBatteryStatus.setTextColor(Color.parseColor("#6EE7B7"))
+        } else {
+            tvBatteryStatus.text = "OPTIMIZED"
+            tvBatteryStatus.setTextColor(Color.parseColor("#FFD166"))
+        }
+    }
+
+    private fun hasUsageStatsPermission(): Boolean {
+        val appOps = getSystemService(AppOpsManager::class.java)
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
     private fun currentVersionName(): String {
         return runCatching {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
-        }.getOrDefault("1.0")
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0"
+        }.getOrDefault("2.0")
     }
 
     private fun checkForUpdates() {
         val repo = etOtaRepo.text.toString().trim()
         prefsStore.otaRepo = repo
         if (repo.isEmpty()) {
-            tvUpdateStatus.text = "Enter a GitHub repo (e.g. owner/awake-island)."
+            tvUpdateStatus.text = "Enter a GitHub repo (e.g. MeanMachine1oo/AwakeIsland)."
             tvUpdateStatus.setTextColor(Color.parseColor("#FFD166"))
             return
         }
@@ -226,75 +309,6 @@ class MainActivity : AppCompatActivity() {
             }
             isUpdating = false
         }
-    }
-
-    private fun loadInitialValues() {
-        val x = prefsStore.offsetX.coerceIn(-OFFSET_CENTER, OFFSET_CENTER)
-        val y = prefsStore.offsetY.coerceIn(-OFFSET_CENTER, OFFSET_CENTER)
-        seekOffsetX.progress = x + OFFSET_CENTER
-        tvOffsetXValue.text = "$x px"
-        seekOffsetY.progress = y + OFFSET_CENTER
-        tvOffsetYValue.text = "$y px"
-
-        switchShowInApps.isChecked = prefsStore.showInApps
-
-        val lockOnClose = prefsStore.lockScreenOnClose
-        switchLockOnClose.isChecked = lockOnClose
-        updateCloseBehaviorSubtitle(lockOnClose)
-
-        val versionStr = "v${currentVersionName()}"
-        tvHeaderVersion.text = versionStr
-        tvCurrentVersion.text = versionStr
-        etOtaRepo.setText(prefsStore.otaRepo)
-    }
-
-    private fun updateCloseBehaviorSubtitle(lockOnClose: Boolean) {
-        tvCloseBehaviorSubtitle.text = if (lockOnClose) {
-            "Exit App + Lock Screen"
-        } else {
-            "Exit App Only"
-        }
-    }
-
-    private fun refreshStatuses() {
-        val accessibilityEnabled = isAccessibilityServiceEnabled()
-        if (accessibilityEnabled) {
-            tvAccessibilityStatus.text = "ACTIVE"
-            tvAccessibilityStatus.setTextColor(Color.parseColor("#6EE7B7"))
-            btnPauseAccessibility.visibility = android.view.View.VISIBLE
-        } else {
-            tvAccessibilityStatus.text = "DISABLED"
-            tvAccessibilityStatus.setTextColor(Color.parseColor("#FF6B6B"))
-            btnPauseAccessibility.visibility = android.view.View.GONE
-        }
-
-        val pm = getSystemService(PowerManager::class.java)
-        val ignoringBattery = pm.isIgnoringBatteryOptimizations(packageName)
-        if (ignoringBattery) {
-            tvBatteryStatus.text = "UNRESTRICTED"
-            tvBatteryStatus.setTextColor(Color.parseColor("#6EE7B7"))
-        } else {
-            tvBatteryStatus.text = "OPTIMIZED"
-            tvBatteryStatus.setTextColor(Color.parseColor("#FFD166"))
-        }
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val expectedComponent = ComponentName(this, FocusAccessibilityService::class.java)
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-
-        val splitter = TextUtils.SimpleStringSplitter(':')
-        splitter.setString(enabledServices)
-        while (splitter.hasNext()) {
-            val componentName = ComponentName.unflattenFromString(splitter.next())
-            if (componentName == expectedComponent) {
-                return true
-            }
-        }
-        return false
     }
 
     companion object {

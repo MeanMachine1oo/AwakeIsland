@@ -33,7 +33,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:fontFamily="monospace"
-                android:text="v1.2"
+                android:text="v2.0"
                 android:textColor="#8E8E93"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -47,7 +47,7 @@
             android:textColor="#8E8E93"
             android:textSize="14sp" />
 
-        <!-- Card 1: Accessibility Service -->
+        <!-- Card 1: Permissions (Overlay + Usage Access) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -67,43 +67,110 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:fontFamily="sans-serif-medium"
-                    android:text="Accessibility Service"
+                    android:text="Display Over Other Apps"
                     android:textColor="#FFFFFF"
                     android:textSize="16sp" />
 
                 <TextView
-                    android:id="@+id/tvAccessibilityStatus"
+                    android:id="@+id/tvOverlayStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="DISABLED"
+                    android:text="MISSING"
                     android:textColor="#FF6B6B"
                     android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="14dp"
-                android:text="Required to render the camera-anchored pill and detect foreground app switches."
-                android:textColor="#8E8E93"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/btnEnableAccessibility"
+                android:id="@+id/btnGrantOverlay"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_button_primary"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
-                android:paddingVertical="12dp"
-                android:text="Open Accessibility Settings"
+                android:paddingVertical="11dp"
+                android:text="Allow Display Over Other Apps"
                 android:textColor="#000000"
                 android:textSize="14sp" />
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="16dp"
+                android:background="#232329" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Usage Access"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/tvUsageStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="MISSING"
+                    android:textColor="#FF6B6B"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
-                android:id="@+id/btnPauseAccessibility"
+                android:id="@+id/btnGrantUsage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_button_primary"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingVertical="11dp"
+                android:text="Allow Usage Access"
+                android:textColor="#000000"
+                android:textSize="14sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="16dp"
+                android:background="#232329" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Floating Timer Service"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/tvServiceStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="STOPPED"
+                    android:textColor="#FFD166"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnToggleService"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -111,10 +178,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:paddingVertical="11dp"
-                android:text="Pause Service (for Payment Apps)"
+                android:text="Start Floating Timer"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:visibility="gone" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Card 2: Battery Optimization -->
@@ -255,93 +321,44 @@
                 android:progress="150" />
         </LinearLayout>
 
-        <!-- Card 4: Display & Close Behavior -->
+        <!-- Card 4: Display Behavior -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
             android:background="@drawable/bg_card"
-            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:padding="18dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingEnd="12dp">
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:paddingEnd="12dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Show Pill Inside Apps"
-                        android:textColor="#FFFFFF"
-                        android:textSize="16sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Keep timer visible over apps (turn off for home screen only)"
-                        android:textColor="#8E8E93"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchShowInApps"
+                <TextView
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Show Pill Inside Apps"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Keep timer visible over apps (turn off for home screen only)"
+                    android:textColor="#8E8E93"
+                    android:textSize="13sp" />
             </LinearLayout>
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="14dp"
-                android:background="#232329" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:paddingEnd="12dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Lock Screen on Close App"
-                        android:textColor="#FFFFFF"
-                        android:textSize="16sp" />
-
-                    <TextView
-                        android:id="@+id/tvCloseBehaviorSubtitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Exit App + Lock Screen"
-                        android:textColor="#8E8E93"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchLockOnClose"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchShowInApps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
         <!-- Card 5: App Updates (OTA) -->
@@ -372,7 +389,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="v1.0"
+                    android:text="v2.0"
                     android:textColor="#8E8E93"
                     android:textSize="12sp" />
             </LinearLayout>

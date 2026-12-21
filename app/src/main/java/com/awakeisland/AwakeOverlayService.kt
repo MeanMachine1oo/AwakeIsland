@@ -1,21 +1,31 @@
 package com.awakeisland
 
-import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +37,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-class FocusAccessibilityService : AccessibilityService() {
+class AwakeOverlayService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tickerJob: Job? = null
@@ -37,6 +47,7 @@ class FocusAccessibilityService : AccessibilityService() {
     private lateinit var powerManager: PowerManager
     private lateinit var keyguardManager: KeyguardManager
     private lateinit var inputMethodManager: InputMethodManager
+    private lateinit var usageStatsManager: UsageStatsManager
 
     private var islandView: FloatingIslandView? = null
     private var islandParams: WindowManager.LayoutParams? = null
@@ -73,21 +84,33 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        activeInstance = this
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        isRunning = true
+
         prefsStore = PrefsStore(this)
         windowManager = getSystemService(WindowManager::class.java)
         powerManager = getSystemService(PowerManager::class.java)
         keyguardManager = getSystemService(KeyguardManager::class.java)
         inputMethodManager = getSystemService(InputMethodManager::class.java)
+        usageStatsManager = getSystemService(UsageStatsManager::class.java)
 
         stats = prefsStore.loadDailyStats()
         launcherPackage = resolveDefaultLauncherPackage()
 
+        startAsForeground()
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
+
         prefsStore.prefs.registerOnSharedPreferenceChangeListener(prefListener)
         registerScreenReceiver()
         attachFloatingIsland()
+        detectForegroundApp()
         applyIslandVisibility()
 
         if (powerManager.isInteractive && !keyguardManager.isKeyguardLocked) {
@@ -95,25 +118,12 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-
-        if (pkg == SYSTEM_UI_PACKAGE || pkg == packageName || isInputMethodPackage(pkg)) {
-            return
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
         }
-
-        val nowHome = (pkg == launcherPackage)
-        if (pkg != currentAppPackage || nowHome != isHome) {
-            currentAppPackage = pkg
-            isHome = nowHome
-            refreshIslandDisplay()
-            applyIslandVisibility()
-        }
-    }
-
-    override fun onInterrupt() {
-        stopTickerAndPersist()
+        return START_STICKY
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -124,13 +134,8 @@ class FocusAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onUnbind(intent: Intent?): Boolean {
-        stopTickerAndPersist()
-        return super.onUnbind(intent)
-    }
-
     override fun onDestroy() {
-        if (activeInstance === this) activeInstance = null
+        isRunning = false
         stopTickerAndPersist()
         runCatching { prefsStore.prefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
         runCatching { unregisterReceiver(screenReceiver) }
@@ -138,6 +143,46 @@ class FocusAccessibilityService : AccessibilityService() {
         detachFloatingIsland()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun startAsForeground() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "AwakeIsland Timer",
+            NotificationManager.IMPORTANCE_MIN
+        ).apply {
+            setShowBadge(false)
+            description = "Keeps the screen-awake timer pill active while your screen is on."
+        }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(channel)
+
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("AwakeIsland")
+            .setContentText("Tracking screen-awake time")
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun registerScreenReceiver() {
@@ -154,7 +199,9 @@ class FocusAccessibilityService : AccessibilityService() {
         if (tickerJob?.isActive == true) return
 
         ensureCurrentDate()
+        detectForegroundApp()
         refreshIslandDisplay()
+        applyIslandVisibility()
 
         tickerJob = serviceScope.launch {
             while (isActive) {
@@ -174,6 +221,8 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private fun onSecondTick() {
         ensureCurrentDate()
+        detectForegroundApp()
+
         stats = stats.copy(totalSeconds = stats.totalSeconds + 1L)
         if (!isHome) {
             val pkg = currentAppPackage
@@ -184,12 +233,39 @@ class FocusAccessibilityService : AccessibilityService() {
         }
 
         refreshIslandDisplay()
+        applyIslandVisibility()
 
         if (stats.totalSeconds % 5L == 0L) {
             prefsStore.saveDailyStats(stats)
         }
-        if (stats.totalSeconds % 60L == 0L) {
-            islandView?.pulse()
+    }
+
+    private fun detectForegroundApp() {
+        val end = System.currentTimeMillis()
+        val start = end - 10_000L
+        val events = runCatching { usageStatsManager.queryEvents(start, end) }.getOrNull() ?: return
+        val event = UsageEvents.Event()
+        var latestPkg: String? = null
+        var latestTime = 0L
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && event.timeStamp >= latestTime) {
+                val pkg = event.packageName ?: continue
+                if (pkg == SYSTEM_UI_PACKAGE || pkg == packageName || isInputMethodPackage(pkg)) {
+                    continue
+                }
+                latestPkg = pkg
+                latestTime = event.timeStamp
+            }
+        }
+
+        if (latestPkg != null) {
+            val nowHome = (latestPkg == launcherPackage)
+            if (latestPkg != currentAppPackage || nowHome != isHome) {
+                currentAppPackage = latestPkg
+                isHome = nowHome
+            }
         }
     }
 
@@ -217,7 +293,7 @@ class FocusAccessibilityService : AccessibilityService() {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -296,7 +372,7 @@ class FocusAccessibilityService : AccessibilityService() {
         val overlayParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
@@ -313,13 +389,11 @@ class FocusAccessibilityService : AccessibilityService() {
             originY = originY,
             onCloseApp = {
                 detachOverlay()
-                performGlobalAction(GLOBAL_ACTION_HOME)
-                if (prefsStore.lockScreenOnClose) {
-                    serviceScope.launch {
-                        delay(120L)
-                        performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-                    }
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
+                startActivity(homeIntent)
             },
             onStay = {
                 detachOverlay()
@@ -356,14 +430,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val CHANNEL_ID = "awake_island_timer"
+        private const val NOTIFICATION_ID = 1001
 
         @Volatile
-        private var activeInstance: FocusAccessibilityService? = null
-
-        fun requestPauseForPayments(): Boolean {
-            val service = activeInstance ?: return false
-            service.disableSelf()
-            return true
-        }
+        var isRunning: Boolean = false
+            private set
     }
 }
